@@ -1,0 +1,87 @@
+name: Run Agent on Issue Comment
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    # Only run if comment contains trigger command
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/run-agent')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '/run-agent'))
+    
+    name: Execute AI Agent from Issue
+    permissions:
+      issues: write
+      contents: read
+      
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Extract workflow file from comment
+        id: extract
+        run: |
+          COMMENT="${{ github.event.comment.body || github.event.issue.body }}"
+          WORKFLOW_FILE=$(echo "$COMMENT" | grep -oP '/run-agent\s+\K[^\s]+' || echo "examples/data_processing_workflow.json")
+          echo "workflow_file=$WORKFLOW_FILE" >> $GITHUB_OUTPUT
+          echo "Using workflow: $WORKFLOW_FILE"
+      
+      - name: Run agent workflow
+        id: agent
+        run: |
+          python main.py --workflow "${{ steps.extract.outputs.workflow_file }}" --output workflow_results.json || python main.py --example --output workflow_results.json
+      
+      - name: Comment results on issue
+        uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const fs = require('fs');
+            let results = 'Workflow execution completed!';
+            
+            if (fs.existsSync('workflow_results.json')) {
+              const data = JSON.parse(fs.readFileSync('workflow_results.json', 'utf8'));
+              results = `## 🤖 Agent Execution Results\n\n` +
+                       `**Status:** ${data.success ? '✅ Success' : '❌ Failed'}\n\n` +
+                       `**Workflow:** ${data.workflow_name}\n\n` +
+                       `**Tasks Executed:**\n`;
+              
+              for (const [taskId, task] of Object.entries(data.tasks)) {
+                const status = task.status === 'completed' ? '✅' : '❌';
+                results += `- ${status} ${taskId}: ${task.status}\n`;
+              }
+              
+              results += `\n<details>\n<summary>Full Results</summary>\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`\n</details>`;
+            }
+            
+            const issueNumber = context.payload.issue?.number || context.payload.comment?.issue.number;
+            github.rest.issues.createComment({
+              issue_number: issueNumber,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: results
+            });
+      
+      - name: Upload workflow results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-results-${{ github.run_id }}
+          path: workflow_results.json
+

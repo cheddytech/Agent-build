@@ -1,0 +1,51 @@
+{
+  "id": "web_automation_1",
+  "name": "Web Automation Workflow",
+  "description": "Example workflow that fetches data from an API and processes it",
+  "tasks": [
+    {
+      "id": "fetch_data",
+      "name": "Fetch Data from API",
+      "description": "Fetch data from a public API",
+      "action": "http_get",
+      "parameters": {
+        "url": "https://api.github.com/users/octocat"
+      }
+    },
+    {
+      "id": "parse_json",
+      "name": "Parse JSON Response",
+      "description": "Parse the JSON response from the API",
+      "action": "process_json",
+      "parameters": {
+        "data": "{{fetch_data.result.body}}"
+      }
+    },
+    {
+      "id": "format_output",
+      "name": "Format Output",
+      "description": "Format the parsed data as JSON",
+      "action": "format_json",
+      "parameters": {
+        "data": "{{parse_json.result}}",
+        "indent": 2
+      }
+    },
+    {
+      "id": "save_result",
+      "name": "Save Result",
+      "description": "Save the formatted result to a file",
+      "action": "write_file",
+      "parameters": {
+        "file_path": "api_response.json",
+        "content": "{{format_output.result}}"
+      }
+    }
+  ],
+  "dependencies": {
+    "parse_json": ["fetch_data"],
+    "format_output": ["parse_json"],
+    "save_result": ["format_output"]
+  }
+}
+

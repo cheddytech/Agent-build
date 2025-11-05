@@ -1,0 +1,52 @@
+{
+  "id": "data_processing_1",
+  "name": "Data Processing Workflow",
+  "description": "Example workflow that processes data from a file, transforms it, and writes results",
+  "tasks": [
+    {
+      "id": "read_data",
+      "name": "Read Input Data",
+      "description": "Read data from input file",
+      "action": "read_file",
+      "parameters": {
+        "file_path": "input.txt"
+      }
+    },
+    {
+      "id": "transform_data",
+      "name": "Transform Data",
+      "description": "Transform the data to uppercase",
+      "action": "transform_data",
+      "parameters": {
+        "data": "{{read_data.result}}",
+        "operation": "uppercase"
+      }
+    },
+    {
+      "id": "write_output",
+      "name": "Write Output",
+      "description": "Write transformed data to output file",
+      "action": "write_file",
+      "parameters": {
+        "file_path": "output.txt",
+        "content": "{{transform_data.result}}"
+      }
+    },
+    {
+      "id": "log_completion",
+      "name": "Log Completion",
+      "description": "Log workflow completion",
+      "action": "log_message",
+      "parameters": {
+        "message": "Data processing workflow completed successfully",
+        "level": "info"
+      }
+    }
+  ],
+  "dependencies": {
+    "transform_data": ["read_data"],
+    "write_output": ["transform_data"],
+    "log_completion": ["write_output"]
+  }
+}
+
